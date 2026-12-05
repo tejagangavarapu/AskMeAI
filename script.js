@@ -571,8 +571,9 @@ function renderQuiz(bubble, msg) {
 //   { role: 'user' | 'model', text, kind: 'text' | 'quiz' | 'flashcards', mode, ... }
 
 // ---- Make Website/App: pick the website code out of the answer and show a live preview ----
+const CUT_NOTE = /\n*⚠️ The answer was cut off\. Please try again\.\s*$/;
 function extractSite(text) {
-  const m = String(text || '').match(/```html[ \t]*\n([\s\S]*?)(?:```|$)/i);
+  const m = String(text || '').replace(CUT_NOTE, '').match(/```html[ \t]*\n([\s\S]*?)(?:```|$)/i);
   if (!m) return null;
   const code = m[1].trim();
   return /<(!doctype|html|body|div|section|main|header)/i.test(code) ? code : null;
@@ -588,6 +589,10 @@ async function getPreviewId(site) {
   previewCache.set(site, { id, time: Date.now() });
   return id;
 }
+function siteIncomplete(msg) {
+  const site = extractSite(msg.text);
+  return !!site && !/<\/html>\s*$/i.test(site);
+}
 function renderWebsite(bubble, msg) {
   const site = extractSite(msg.text);
   const summary = msg.text.replace(/```html[\s\S]*?(?:```|$)/i, '').trim();
@@ -601,7 +606,8 @@ function renderWebsite(bubble, msg) {
         '<button data-web="code" title="Show or hide the code">&lt;/&gt; Code</button></div>' +
       '<div class="webstage"><div class="webwait">⏳ Building your preview…</div></div>' +
       renderMarkdown('```html\n' + site + '\n```') +
-    '</div>' + (summary ? renderMarkdown(summary) : '') + (msg.stopped ? '<p class="stopped">⏹ Stopped</p>' : '');
+    '</div>' + (summary ? renderMarkdown(summary) : '') + (msg.stopped ? '<p class="stopped">⏹ Stopped</p>' : '') +
+    (siteIncomplete(msg) ? '<p class="stopped">⚠️ This website was cut off before the end, so the preview may look broken. Press <b>🧩 Make it compact</b> below and I will rebuild it shorter so it finishes.</p>' : '');
   const panel = bubble.querySelector('.webprev');
   panel._site = site;
   getPreviewId(site).then((id) => {
@@ -677,6 +683,7 @@ function buildActions(msg, isLast) {
     if (msg.text) add('📋 Copy code', 'copy');
     if (isLast) {
       add('🔄 Regenerate', 'regen');
+      if (msg.text && siteIncomplete(msg)) add('🧩 Make it compact', 'compact');
       if (msg.text) add('✨ Improve', 'improve');
     }
   } else if (msg.kind === 'text') {
@@ -1101,6 +1108,7 @@ chatBox.addEventListener('click', async (e) => {
   if (isLoading) return toast('Please wait, or press ■ to stop first.');
 
   if (action === 'regen') regenerate(Number(row.dataset.index));
+  else if (action === 'compact') send('Your last file was cut off before the end. Build the COMPLETE website again for the same description, exactly as requested, but make the code much more compact (short CSS, generate repeated rows/cards/points with JavaScript from small data arrays, under 700 lines) so that it finishes with </html>.', { mode: 'web', followUp: true });
   else if (action === 'improve') send('Improve the website you just made: make the design more creative and polished, add richer animations and one more useful section or feature. Return the COMPLETE updated file.', { mode: 'web', followUp: true });
   else if (action === 'simpler') send('Explain that again in simpler words, with an easy real-life example.', { mode: 'chat', followUp: true });
   else if (action === 'deeper') send('Go deeper on that: add more detail, edge cases and a harder example.', { mode: 'chat', followUp: true });
