@@ -297,8 +297,8 @@ function prepareRequest(reqBody) {
   if (typeof message !== 'string' || !message.trim()) {
     return { error: 'Please type a message.', status: 400 };
   }
-  if (message.length > 4000) {
-    return { error: 'Message is too long (max 4000 characters).', status: 400 };
+  if (message.length > 30000) {
+    return { error: 'Message is too long (max 30,000 characters).', status: 400 };
   }
   if (!MODE_PROMPTS[mode]) {
     return { error: 'Unknown mode.', status: 400 };
